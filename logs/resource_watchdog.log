@@ -1,0 +1,13 @@
+2026-12-10 00:44:23,305 - INFO - greenops-prometheus: CPU=0.45%, Memory=0.56%
+2026-12-10 00:44:23,305 - INFO - greenops-cadvisor: CPU=0.92%, Memory=0.80%
+2026-12-10 00:44:23,306 - INFO - greenops-green: CPU=0.04%, Memory=0.60%
+2026-12-10 00:44:23,306 - INFO - greenops-blue: CPU=0.02%, Memory=1.37%
+2026-12-10 00:44:23,306 - INFO - greenops-nginx: CPU=0.00%, Memory=0.04%
+2026-12-10 00:46:04,568 - INFO - greenops-prometheus: CPU=0.31%, Memory=0.56%
+2026-12-10 00:46:04,569 - WARNING - greenops-prometheus has high CPU usage: 0.31%
+2026-12-10 00:46:04,569 - INFO - greenops-cadvisor: CPU=0.72%, Memory=0.78%
+2026-12-10 00:46:04,569 - WARNING - greenops-cadvisor has high CPU usage: 0.72%
+2026-12-10 00:46:04,569 - INFO - greenops-green: CPU=0.02%, Memory=0.60%
+2026-12-10 00:46:04,569 - WARNING - greenops-green has high CPU usage: 0.02%
+2026-12-10 00:46:04,569 - INFO - greenops-blue: CPU=0.01%, Memory=1.37%
+2026-12-10 00:46:04,569 - INFO - greenops-nginx: CPU=0.00%, Memory=0.04%
