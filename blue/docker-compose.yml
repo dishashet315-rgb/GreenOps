@@ -1,0 +1,17 @@
+
+services:
+  blue:
+    build:
+      context: ..
+    container_name: greenops-blue
+    environment:
+      APP_VERSION: blue
+    expose:
+      - "5001"
+    restart: unless-stopped
+    networks:
+      - greenops-network
+
+networks:
+  greenops-network:
+    external: true
