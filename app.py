@@ -1,7 +1,15 @@
 
-from flask import Flask
+from flask import Flask, request, jsonify
+import numpy as np
+import joblib
+import os
 
 app = Flask(__name__)
+
+MODEL_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "energy_model.pkl"
+)
 
 @app.route("/")
 def home():
@@ -14,6 +22,31 @@ def home():
 @app.route("/health")
 def health():
     return {"status": "healthy"}
+
+@app.route("/predict-energy", methods=["POST"])
+def predict_energy():
+    try:
+        data = request.get_json()
+
+        cpu = float(data["cpu_usage"])
+        memory = float(data["memory_usage"])
+
+        if not (0 <= cpu <= 100 and 0 <= memory <= 100):
+            return jsonify({"error": "Values must be between 0 and 100"}), 400
+
+        model = joblib.load(MODEL_PATH)
+
+        sample = np.array([[cpu, memory]])
+        prediction = model.predict(sample)[0]
+
+        return jsonify({
+            "cpu_usage": cpu,
+            "memory_usage": memory,
+            "predicted_energy": round(float(prediction), 2)
+        })
+
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"error": "Provide valid CPU and memory values"}), 400
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5001, debug=True)
