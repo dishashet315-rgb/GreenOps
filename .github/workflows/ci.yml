@@ -10,7 +10,7 @@ on:
 
 jobs:
   test:
-    name: Application and ML Testing
+    name: Application, ML and Security Testing
     runs-on: ubuntu-latest
 
     steps:
@@ -30,5 +30,14 @@ jobs:
       - name: Train ML model
         run: python energy_model.py
 
-      - name: Run all tests
+      - name: Run application and ML tests
         run: pytest -v
+
+      - name: Install security tools
+        run: pip install bandit pip-audit
+
+      - name: Run Bandit security scan
+        run: bandit -r app.py energy_model.py scripts/ -ll
+
+      - name: Run dependency vulnerability scan
+        run: pip-audit
