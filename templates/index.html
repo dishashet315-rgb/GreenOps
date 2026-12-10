@@ -73,6 +73,64 @@
             margin-top: 0;
         }
 
+        .section-title {
+            margin-top: 35px;
+        }
+
+        .monitor-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 18px;
+            color: #557363;
+            font-size: 14px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #999;
+        }
+
+        .status-dot.online {
+            background: #16804b;
+        }
+
+        .status-dot.offline {
+            background: #d93025;
+        }
+
+        .metric-label {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+            font-weight: bold;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 13px;
+            background: #e5eee8;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            width: 0%;
+            height: 100%;
+            background: #16804b;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        .metric-note {
+            color: #65766b;
+            font-size: 13px;
+            margin-top: 12px;
+        }
+
         label {
             display: block;
             margin: 18px 0 8px;
@@ -133,33 +191,87 @@
 </header>
 
 <main>
+
     <section class="intro">
-    <h2>Welcome to GreenOps</h2>
-    <h3>Energy Monitoring Dashboard</h3>
-    <p>Energy-Efficient CI/CD Deployment Framework</p>
-    <p>Enter CPU and memory usage to predict energy consumption using our Machine Learning model.</p>
-    
-
-    <section class="cards">
-        <div class="card">
-            <h3>CPU Usage</h3>
-            <div class="value" id="cpuDisplay">50%</div>
-        </div>
-
-        <div class="card">
-            <h3>Memory Usage</h3>
-            <div class="value" id="memoryDisplay">60%</div>
-        </div>
+        <h2>Welcome to GreenOps</h2>
+        <h3>Energy Monitoring Dashboard</h3>
+        <p>
+            Monitor container resource usage and predict
+            energy consumption using Machine Learning.
+        </p>
     </section>
 
+
+    <!-- LIVE SYSTEM MONITORING -->
+
+    <h2 class="section-title">Live System Monitoring</h2>
+
+    <div class="monitor-status">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="monitorStatus">Connecting to Prometheus...</span>
+    </div>
+
+    <section class="cards">
+
+        <div class="card">
+            <h3>Live CPU Usage</h3>
+
+            <div class="value" id="liveCpu">--%</div>
+
+            <div class="metric-label">
+                <span>CPU Utilization</span>
+                <span id="cpuBarLabel">--</span>
+            </div>
+
+            <div class="progress-track">
+                <div class="progress-fill" id="cpuBar"></div>
+            </div>
+
+            <p class="metric-note">
+                Aggregated CPU usage across monitored containers.
+            </p>
+        </div>
+
+        <div class="card">
+            <h3>Live Memory Usage</h3>
+
+            <div class="value" id="liveMemory">-- MB</div>
+
+            <p class="metric-note">
+                Total memory currently used by monitored containers.
+            </p>
+        </div>
+
+    </section>
+
+
+    <!-- ENERGY PREDICTION -->
+
     <section class="panel">
-        <h2>Energy Prediction</h2>
+        <h2>ML Energy Prediction</h2>
+
+        <p>
+            Enter CPU and memory percentages to predict
+            energy consumption using the trained ML model.
+        </p>
 
         <label for="cpu">CPU Usage (%)</label>
-        <input type="number" id="cpu" min="0" max="100" value="50">
+        <input
+            type="number"
+            id="cpu"
+            min="0"
+            max="100"
+            value="50"
+        >
 
         <label for="memory">Memory Usage (%)</label>
-        <input type="number" id="memory" min="0" max="100" value="60">
+        <input
+            type="number"
+            id="memory"
+            min="0"
+            max="100"
+            value="60"
+        >
 
         <button id="predictButton" onclick="predictEnergy()">
             Predict Energy
@@ -169,22 +281,99 @@
             Your prediction will appear here.
         </div>
     </section>
+
 </main>
 
 <footer>
-    GreenOps | Smart Energy Prediction System
+    GreenOps | Smart Energy Prediction and Monitoring System
 </footer>
 
+
 <script>
+
+// LIVE PROMETHEUS MONITORING
+
+async function fetchMonitoringData() {
+
+    const status = document.getElementById("monitorStatus");
+    const statusDot = document.getElementById("statusDot");
+
+    try {
+
+        const response = await fetch("/api/monitoring");
+        const data = await response.json();
+
+        if (!response.ok || data.status !== "success") {
+            throw new Error("Monitoring service unavailable");
+        }
+
+        const cpu = Number(data.cpu_usage_percent);
+        const memory = Number(data.memory_usage_mb);
+
+        if (!Number.isFinite(cpu) || !Number.isFinite(memory)) {
+            throw new Error("Invalid monitoring data");
+        }
+
+        document.getElementById("liveCpu").textContent =
+            cpu.toFixed(2) + "%";
+
+        document.getElementById("liveMemory").textContent =
+            memory.toFixed(2) + " MB";
+
+        // Keep the visual indicator within 0-100%.
+        const cpuBarWidth = Math.min(Math.max(cpu, 0), 100);
+
+        document.getElementById("cpuBar").style.width =
+            cpuBarWidth + "%";
+
+        document.getElementById("cpuBarLabel").textContent =
+            cpu.toFixed(2) + "%";
+
+        status.textContent = "Connected to Prometheus";
+        statusDot.className = "status-dot online";
+
+    } catch (error) {
+
+        status.textContent = "Monitoring unavailable";
+        statusDot.className = "status-dot offline";
+
+        document.getElementById("liveCpu").textContent = "--%";
+        document.getElementById("liveMemory").textContent = "-- MB";
+        document.getElementById("cpuBar").style.width = "0%";
+        document.getElementById("cpuBarLabel").textContent = "--";
+        
+        console.error("Monitoring error:", error);
+    }
+}
+
+
+// AUTOMATIC REFRESH EVERY 5 SECONDS
+
+fetchMonitoringData();
+
+setInterval(fetchMonitoringData, 5000);
+
+
+// ML ENERGY PREDICTION
+
 async function predictEnergy() {
+
     const cpu = Number(document.getElementById("cpu").value);
     const memory = Number(document.getElementById("memory").value);
+
     const result = document.getElementById("result");
     const button = document.getElementById("predictButton");
 
-    if (!Number.isFinite(cpu) || !Number.isFinite(memory) ||
-        cpu < 0 || cpu > 100 || memory < 0 || memory > 100) {
-        result.textContent = "Enter CPU and memory values between 0 and 100.";
+    if (
+        !Number.isFinite(cpu) ||
+        !Number.isFinite(memory) ||
+        cpu < 0 || cpu > 100 ||
+        memory < 0 || memory > 100
+    ) {
+
+        result.textContent =
+            "Enter CPU and memory values between 0 and 100.";
+
         return;
     }
 
@@ -193,11 +382,15 @@ async function predictEnergy() {
     result.textContent = "Please wait...";
 
     try {
+
         const response = await fetch("/predict-energy", {
+
             method: "POST",
+
             headers: {
                 "Content-Type": "application/json"
             },
+
             body: JSON.stringify({
                 cpu_usage: cpu,
                 memory_usage: memory
@@ -210,18 +403,20 @@ async function predictEnergy() {
             throw new Error(data.error || "Prediction failed");
         }
 
-        document.getElementById("cpuDisplay").textContent = data.cpu_usage + "%";
-        document.getElementById("memoryDisplay").textContent = data.memory_usage + "%";
-
         result.textContent =
             "Predicted Energy: " + data.predicted_energy;
+
     } catch (error) {
+
         result.textContent = "Error: " + error.message;
+
     } finally {
+
         button.disabled = false;
         button.textContent = "Predict Energy";
     }
 }
+
 </script>
 
 </body>
