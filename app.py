@@ -4,7 +4,7 @@ import numpy as np
 import joblib
 import os
 import logging
-import requests
+import psutil
 
 app = Flask(__name__)
 
@@ -17,17 +17,11 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 logger.info("GreenOps application started")
 
-# Model and Prometheus configuration
+# Model configuration
 MODEL_PATH = os.path.join(
     os.path.dirname(__file__),
     "energy_model.pkl"
 )
-
-PROMETHEUS_URL = os.getenv(
-    "PROMETHEUS_URL",
-    "http://localhost:9090"
-)
-
 
 # Home page
 @app.route("/")
@@ -50,54 +44,39 @@ def version():
     }
 
 
-# Live Prometheus monitoring
+# Live CPU and memory monitoring
 @app.route("/api/monitoring")
 def monitoring():
 
-    queries = {
-        "cpu_usage": "sum(rate(container_cpu_usage_seconds_total[1m])) * 100",
-        "memory_usage": "sum(container_memory_usage_bytes) / 1024 / 1024"
-    }
-
     try:
-        metrics = {}
+        # Get the current GreenOps application process
+        process = psutil.Process(os.getpid())
 
-        for name, query in queries.items():
+        # Measure CPU usage
+        cpu_usage = process.cpu_percent(interval=0.2)
 
-            response = requests.get(
-                f"{PROMETHEUS_URL}/api/v1/query",
-                params={"query": query},
-                timeout=5
-            )
+        # Measure memory usage in MB
+        memory_usage = (
+            process.memory_info().rss / (1024 * 1024)
+        )
 
-            response.raise_for_status()
-            result = response.json()
-
-            if result.get("status") != "success":
-                raise ValueError("Prometheus query failed")
-
-            values = result["data"]["result"]
-
-            metrics[name] = (
-                round(float(values[0]["value"][1]), 2)
-                if values else 0
-            )
-
-        logger.info("Live monitoring metrics fetched successfully")
+        logger.info(
+            "Monitoring metrics collected successfully"
+        )
 
         return jsonify({
             "status": "success",
-            "source": "Prometheus",
-            "cpu_usage_percent": metrics["cpu_usage"],
-            "memory_usage_mb": metrics["memory_usage"]
+            "source": "GreenOps application process",
+            "cpu_usage_percent": round(cpu_usage, 2),
+            "memory_usage_mb": round(memory_usage, 2)
         })
 
     except Exception:
-        logger.exception("Unable to fetch Prometheus metrics")
+        logger.exception("Unable to collect monitoring metrics")
 
         return jsonify({
             "status": "unavailable",
-            "message": "Prometheus monitoring is not reachable"
+            "message": "Unable to collect monitoring metrics"
         }), 503
 
 
@@ -130,7 +109,9 @@ def predict_energy():
 
         prediction = model.predict(sample)[0]
 
-        logger.info("Energy prediction completed successfully")
+        logger.info(
+            "Energy prediction completed successfully"
+        )
 
         return jsonify({
             "cpu_usage": cpu,
