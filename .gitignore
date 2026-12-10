@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 energy_model.pkl
 .env
+.DS_Store
