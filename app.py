@@ -4,9 +4,7 @@ import numpy as np
 import joblib
 import os
 import logging
-import urllib.request
-import urllib.parse
-import json
+import requests
 
 app = Flask(__name__)
 
@@ -19,32 +17,31 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 logger.info("GreenOps application started")
 
-# ML model path
+# Model and Prometheus configuration
 MODEL_PATH = os.path.join(
     os.path.dirname(__file__),
     "energy_model.pkl"
 )
 
-# Prometheus configuration
 PROMETHEUS_URL = os.getenv(
     "PROMETHEUS_URL",
     "http://localhost:9090"
 )
 
 
-# Homepage - GreenOps Dashboard
+# Home page
 @app.route("/")
 def home():
     return render_template("index.html")
 
 
-# Application Health Check
+# Health check
 @app.route("/health")
 def health():
     return {"status": "healthy"}
 
 
-# Application Version
+# Application version
 @app.route("/version")
 def version():
     return {
@@ -53,17 +50,13 @@ def version():
     }
 
 
-# Live CPU and Memory Monitoring API
+# Live Prometheus monitoring
 @app.route("/api/monitoring")
 def monitoring():
 
     queries = {
-        "cpu_usage": (
-            "sum(rate(container_cpu_usage_seconds_total[1m])) * 100"
-        ),
-        "memory_usage": (
-            "sum(container_memory_usage_bytes) / 1024 / 1024"
-        )
+        "cpu_usage": "sum(rate(container_cpu_usage_seconds_total[1m])) * 100",
+        "memory_usage": "sum(container_memory_usage_bytes) / 1024 / 1024"
     }
 
     try:
@@ -71,16 +64,14 @@ def monitoring():
 
         for name, query in queries.items():
 
-            params = urllib.parse.urlencode({
-                "query": query
-            })
+            response = requests.get(
+                f"{PROMETHEUS_URL}/api/v1/query",
+                params={"query": query},
+                timeout=5
+            )
 
-            url = f"{PROMETHEUS_URL}/api/v1/query?{params}"
-
-            with urllib.request.urlopen(url, timeout=5) as response:
-                result = json.loads(
-                    response.read().decode("utf-8")
-                )
+            response.raise_for_status()
+            result = response.json()
 
             if result.get("status") != "success":
                 raise ValueError("Prometheus query failed")
@@ -110,7 +101,7 @@ def monitoring():
         }), 503
 
 
-# ML Energy Prediction API
+# Energy prediction API
 @app.route("/predict-energy", methods=["POST"])
 def predict_energy():
 
@@ -118,7 +109,7 @@ def predict_energy():
         data = request.get_json()
 
         if not isinstance(data, dict):
-            raise ValueError("Invalid JSON")
+            raise ValueError("Invalid JSON input")
 
         cpu = float(data["cpu_usage"])
         memory = float(data["memory_usage"])
@@ -139,12 +130,7 @@ def predict_energy():
 
         prediction = model.predict(sample)[0]
 
-        logger.info(
-            "Energy prediction completed: CPU=%s%%, Memory=%s%%, Energy=%s",
-            cpu,
-            memory,
-            round(float(prediction), 2)
-        )
+        logger.info("Energy prediction completed successfully")
 
         return jsonify({
             "cpu_usage": cpu,
@@ -153,16 +139,23 @@ def predict_energy():
         })
 
     except (KeyError, TypeError, ValueError):
-        logger.warning("Invalid energy prediction request")
+        return jsonify({
+            "error": "Please provide valid CPU and memory values"
+        }), 400
+
+    except Exception:
+        logger.exception("Energy prediction failed")
 
         return jsonify({
-            "error": "Provide valid CPU and memory values"
-        }), 400
+            "error": "Unable to predict energy consumption"
+        }), 500
 
 
 if __name__ == "__main__":
+    host = os.getenv("HOST", "127.0.0.1")
+
     app.run(
-        host="127.0.0.1",
-        port=5002,
+        host=host,
+        port=int(os.environ.get("PORT", 5002)),
         debug=False
     )
