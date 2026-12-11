@@ -1,10 +1,9 @@
-
 from flask import Flask, request, jsonify, render_template
 import numpy as np
 import joblib
 import os
 import logging
-import psutil
+import requests
 
 app = Flask(__name__)
 
@@ -22,6 +21,13 @@ MODEL_PATH = os.path.join(
     os.path.dirname(__file__),
     "energy_model.pkl"
 )
+
+# Prometheus configuration
+PROMETHEUS_URL = os.getenv(
+    "PROMETHEUS_URL",
+    "http://localhost:9090"
+)
+
 
 # Home page
 @app.route("/")
@@ -44,46 +50,61 @@ def version():
     }
 
 
-# Live CPU and memory monitoring
+def prometheus_value(query):
+    """Run a Prometheus query and return its numeric result."""
+    response = requests.get(
+        f"{PROMETHEUS_URL}/api/v1/query",
+        params={"query": query},
+        timeout=5
+    )
+    response.raise_for_status()
+    payload = response.json()
+
+    if payload.get("status") != "success":
+        raise RuntimeError("Prometheus query failed")
+
+    results = payload.get("data", {}).get("result", [])
+    if not results:
+        raise RuntimeError("Prometheus returned no container metrics")
+
+    return float(results[0]["value"][1])
+
+
+# Live Docker container monitoring through Prometheus and cAdvisor
 @app.route("/api/monitoring")
 def monitoring():
-
     try:
-        # Get the current GreenOps application process
-        process = psutil.Process(os.getpid())
-
-        # Measure CPU usage
-        cpu_usage = process.cpu_percent(interval=0.2)
-
-        # Measure memory usage in MB
-        memory_usage = (
-            process.memory_info().rss / (1024 * 1024)
+        cpu_usage = prometheus_value(
+            'sum(rate(container_cpu_usage_seconds_total'
+            '{id=~"/docker/.*",cpu="total"}[1m])) * 100'
         )
 
-        logger.info(
-            "Monitoring metrics collected successfully"
+        memory_usage = prometheus_value(
+            'sum(container_memory_working_set_bytes'
+            '{id=~"/docker/.*"}) / 1024 / 1024'
         )
+
+        logger.info("Container metrics collected successfully")
 
         return jsonify({
             "status": "success",
-            "source": "GreenOps application process",
+            "source": "Docker containers via Prometheus/cAdvisor",
             "cpu_usage_percent": round(cpu_usage, 2),
             "memory_usage_mb": round(memory_usage, 2)
         })
 
     except Exception:
-        logger.exception("Unable to collect monitoring metrics")
+        logger.exception("Unable to collect container metrics")
 
         return jsonify({
             "status": "unavailable",
-            "message": "Unable to collect monitoring metrics"
+            "message": "Unable to collect container metrics"
         }), 503
 
 
 # Energy prediction API
 @app.route("/predict-energy", methods=["POST"])
 def predict_energy():
-
     try:
         data = request.get_json()
 
@@ -104,14 +125,10 @@ def predict_energy():
             }), 400
 
         model = joblib.load(MODEL_PATH)
-
         sample = np.array([[cpu, memory]])
-
         prediction = model.predict(sample)[0]
 
-        logger.info(
-            "Energy prediction completed successfully"
-        )
+        logger.info("Energy prediction completed successfully")
 
         return jsonify({
             "cpu_usage": cpu,
