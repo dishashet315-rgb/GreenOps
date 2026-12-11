@@ -3,9 +3,7 @@ import numpy as np
 import joblib
 import os
 import logging
-import json
-import urllib.parse
-import urllib.request
+import requests
 
 app = Flask(__name__)
 
@@ -54,11 +52,13 @@ def version():
 
 def prometheus_value(query):
     """Run a Prometheus query and return its numeric result."""
-    params = urllib.parse.urlencode({"query": query})
-    url = f"{PROMETHEUS_URL}/api/v1/query?{params}"
-
-    with urllib.request.urlopen(url, timeout=5) as response:
-        payload = json.loads(response.read().decode("utf-8"))
+    response = requests.get(
+        f"{PROMETHEUS_URL}/api/v1/query",
+        params={"query": query},
+        timeout=5
+    )
+    response.raise_for_status()
+    payload = response.json()
 
     if payload.get("status") != "success":
         raise RuntimeError("Prometheus query failed")
