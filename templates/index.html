@@ -289,9 +289,10 @@
 </footer>
 
 
+
 <script>
 
-// LIVE PROMETHEUS MONITORING
+// LIVE GREENOPS APPLICATION MONITORING
 
 async function fetchMonitoringData() {
 
@@ -299,8 +300,10 @@ async function fetchMonitoringData() {
     const statusDot = document.getElementById("statusDot");
 
     try {
+        const response = await fetch("/api/monitoring", {
+            cache: "no-store"
+        });
 
-        const response = await fetch("/api/monitoring");
         const data = await response.json();
 
         if (!response.ok || data.status !== "success") {
@@ -311,16 +314,18 @@ async function fetchMonitoringData() {
         const memory = Number(data.memory_usage_mb);
 
         if (!Number.isFinite(cpu) || !Number.isFinite(memory)) {
-            throw new Error("Invalid monitoring data");
+            throw new Error("Invalid monitoring values");
         }
 
+        // Display CPU usage
         document.getElementById("liveCpu").textContent =
             cpu.toFixed(2) + "%";
 
+        // Display memory usage
         document.getElementById("liveMemory").textContent =
             memory.toFixed(2) + " MB";
 
-        // Keep the visual indicator within 0-100%.
+        // Update CPU progress bar
         const cpuBarWidth = Math.min(Math.max(cpu, 0), 100);
 
         document.getElementById("cpuBar").style.width =
@@ -329,7 +334,8 @@ async function fetchMonitoringData() {
         document.getElementById("cpuBarLabel").textContent =
             cpu.toFixed(2) + "%";
 
-        status.textContent = "Connected to Prometheus";
+        // Update connection status
+        status.textContent = "Connected to GreenOps Live Monitoring";
         statusDot.className = "status-dot online";
 
     } catch (error) {
@@ -341,16 +347,13 @@ async function fetchMonitoringData() {
         document.getElementById("liveMemory").textContent = "-- MB";
         document.getElementById("cpuBar").style.width = "0%";
         document.getElementById("cpuBarLabel").textContent = "--";
-        
+
         console.error("Monitoring error:", error);
     }
 }
 
-
-// AUTOMATIC REFRESH EVERY 5 SECONDS
-
+// Refresh monitoring every 5 seconds
 fetchMonitoringData();
-
 setInterval(fetchMonitoringData, 5000);
 
 
@@ -370,10 +373,8 @@ async function predictEnergy() {
         cpu < 0 || cpu > 100 ||
         memory < 0 || memory > 100
     ) {
-
         result.textContent =
             "Enter CPU and memory values between 0 and 100.";
-
         return;
     }
 
@@ -384,13 +385,10 @@ async function predictEnergy() {
     try {
 
         const response = await fetch("/predict-energy", {
-
             method: "POST",
-
             headers: {
                 "Content-Type": "application/json"
             },
-
             body: JSON.stringify({
                 cpu_usage: cpu,
                 memory_usage: memory
@@ -418,6 +416,3 @@ async function predictEnergy() {
 }
 
 </script>
-
-</body>
-</html>
